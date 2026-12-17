@@ -1,0 +1,1216 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Simulasi interaktif siklus air: atur suhu udara dan kecepatan angin untuk melihat penguapan, kondensasi, dan hujan.">
+<title>Siklus Air — Simulasi Terbentuknya Hujan</title>
+<style>
+  :root{
+    --bg:#06101d;
+    --surface:#0c1b2f;
+    --line:rgba(160,195,235,.14);
+    --line-strong:rgba(160,195,235,.26);
+    --text:#eef5ff;
+    --muted:#9db2cd;
+    --dim:#7e96b5;
+    --amber:#ffbd59;
+    --sky:#67c8ff;
+    --rain:#63d2ff;
+    --mint:#5fe3c0;
+    --display:"Palatino Linotype","Book Antiqua",Palatino,Georgia,serif;
+    --sans:"Segoe UI Variable Text","Segoe UI",Inter,Roboto,"Helvetica Neue",Arial,sans-serif;
+    --mono:"Cascadia Mono",Consolas,ui-monospace,monospace;
+  }
+  *{box-sizing:border-box}
+  html{color-scheme:dark}
+  body{
+    margin:0;
+    min-height:100vh;
+    color:var(--text);
+    font-family:var(--sans);
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+    background:
+      radial-gradient(900px 520px at 88% -12%,rgba(64,170,255,.16),transparent 62%),
+      radial-gradient(760px 500px at 2% 8%,rgba(255,170,70,.09),transparent 60%),
+      radial-gradient(700px 600px at 50% 120%,rgba(40,120,190,.10),transparent 65%),
+      var(--bg);
+  }
+  button,input{font:inherit}
+  button{ -webkit-tap-highlight-color:transparent }
+  .sr-only{
+    position:absolute;width:1px;height:1px;padding:0;margin:-1px;
+    overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0;
+  }
+  .page{max-width:1280px;margin:0 auto;padding:14px 24px 14px}
+
+  /* ---------- Masthead ---------- */
+  .masthead{
+    display:flex;justify-content:space-between;align-items:flex-end;gap:28px;
+    margin-bottom:16px;animation:rise .6s ease both;
+  }
+  .eyebrow{
+    display:inline-flex;align-items:center;gap:8px;margin:0 0 10px;
+    font-size:11.5px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--amber);
+  }
+  .eyebrow::before{
+    content:"";width:22px;height:1px;background:currentColor;opacity:.7;
+  }
+  h1{
+    margin:0;font-family:var(--display);font-weight:700;
+    font-size:clamp(34px,4.2vw,52px);line-height:1.02;letter-spacing:-.025em;
+  }
+  h1 em{
+    font-style:italic;font-weight:700;
+    background:linear-gradient(100deg,#ffd88a 0%,#ffb347 55%,#ff9838 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .lede{
+    margin:12px 0 0;max-width:900px;color:var(--muted);
+    font-size:14.5px;line-height:1.62;
+  }
+  .lede b{color:#d7e5f7;font-weight:600}
+  .header-hint{
+    flex:0 1 295px;margin:0 0 3px;padding:11px 14px 11px 15px;
+    color:#a9bcd5;font-size:12.5px;line-height:1.55;
+    border-left:2px solid rgba(255,189,89,.65);
+    border-radius:0 12px 12px 0;
+    background:linear-gradient(90deg,rgba(255,189,89,.08),rgba(255,189,89,0));
+  }
+  .header-hint strong{
+    display:block;margin-bottom:2px;color:var(--amber);
+    font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;
+  }
+
+  /* ---------- Layout ---------- */
+  .layout{
+    display:grid;grid-template-columns:minmax(0,1fr) 372px;gap:16px;align-items:start;
+  }
+
+  /* ---------- Stage ---------- */
+  .stage{
+    position:relative;overflow:hidden;border-radius:24px;
+    border:1px solid var(--line-strong);
+    background:#0a1728;
+    box-shadow:0 30px 70px -34px rgba(0,0,0,.85),0 0 0 1px rgba(255,255,255,.02) inset;
+    animation:rise .7s .06s ease both;
+  }
+  .canvas-wrap{position:relative;height:clamp(420px,56vh,600px);background:#12365e}
+  #scene{display:block;width:100%;height:100%}
+  .phase-chip{
+    position:absolute;top:15px;left:15px;z-index:2;
+    display:inline-flex;align-items:center;gap:8px;
+    padding:8px 13px 8px 11px;border-radius:999px;
+    border:1px solid rgba(255,255,255,.16);
+    background:rgba(5,15,28,.54);
+    -webkit-backdrop-filter:blur(14px) saturate(140%);backdrop-filter:blur(14px) saturate(140%);
+    box-shadow:0 8px 24px -12px rgba(0,0,0,.6);
+    font-size:12px;letter-spacing:.01em;white-space:nowrap;
+    pointer-events:none;
+  }
+  .phase-chip[data-phase="evap"],.phase-card[data-phase="evap"],.step[data-phase="evap"]{--accent:var(--amber);--accent-soft:rgba(255,189,89,.16)}
+  .phase-chip[data-phase="cond"],.phase-card[data-phase="cond"],.step[data-phase="cond"]{--accent:#a9c7f5;--accent-soft:rgba(169,199,245,.16)}
+  .phase-chip[data-phase="rain"],.phase-card[data-phase="rain"],.step[data-phase="rain"]{--accent:var(--rain);--accent-soft:rgba(99,210,255,.16)}
+  .chip-dot{
+    width:7px;height:7px;border-radius:50%;background:var(--accent);
+    box-shadow:0 0 0 3px var(--accent-soft),0 0 12px var(--accent);
+    transition:background .3s,box-shadow .3s;
+  }
+  .phase-chip-label{color:#b7c9df}
+  .phase-chip strong{color:var(--accent);font-weight:700;letter-spacing:.01em}
+  .phase-chip .sep{width:1px;height:11px;background:rgba(255,255,255,.18)}
+
+  .steps{
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;
+    margin:0;padding:11px;list-style:none;
+    background:linear-gradient(180deg,rgba(8,21,38,.96),rgba(6,16,30,.98));
+    border-top:1px solid var(--line);
+  }
+  .step{
+    display:flex;align-items:center;gap:10px;min-width:0;
+    padding:7px 10px;border-radius:13px;border:1px solid transparent;
+    opacity:.5;transition:opacity .35s,border-color .35s,background .35s;
+  }
+  .step.is-active{
+    opacity:1;background:rgba(255,255,255,.045);
+    border-color:color-mix(in srgb,var(--accent) 28%,transparent);
+  }
+  .step-icon{
+    flex:0 0 34px;width:34px;height:34px;display:grid;place-items:center;
+    border-radius:11px;color:#c6d7ec;background:rgba(255,255,255,.05);
+    border:1px solid rgba(255,255,255,.08);transition:all .35s;
+  }
+  .step-icon svg{width:18px;height:18px}
+  .step.is-active .step-icon{
+    color:var(--accent);background:var(--accent-soft);
+    border-color:color-mix(in srgb,var(--accent) 36%,transparent);
+    box-shadow:0 0 22px -8px var(--accent);
+  }
+  .step-copy{min-width:0;display:flex;flex-direction:column;line-height:1.25}
+  .step-copy strong{font-size:13.5px;font-weight:700;color:#edf5ff;white-space:nowrap}
+  .step-copy small{font-size:11px;color:var(--dim);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .step-num{
+    margin-left:auto;padding-left:6px;font-family:var(--mono);font-size:10.5px;color:var(--dim);
+  }
+  .step.is-active .step-num{color:var(--accent)}
+
+  /* ---------- Panel & cards ---------- */
+  .panel{display:flex;flex-direction:column;gap:12px;min-width:0}
+  .card{
+    position:relative;border-radius:20px;padding:15px 17px;
+    border:1px solid var(--line);
+    background:linear-gradient(158deg,rgba(18,38,63,.92),rgba(9,22,39,.94));
+    box-shadow:0 24px 50px -34px rgba(0,0,0,.9),inset 0 1px 0 rgba(255,255,255,.04);
+    animation:rise .7s ease both;
+  }
+  .phase-card{animation-delay:.1s;overflow:hidden;padding-left:19px;border-color:color-mix(in srgb,var(--accent) 30%,transparent)}
+  .phase-card::before{
+    content:"";position:absolute;left:0;top:0;bottom:0;width:3px;
+    background:linear-gradient(180deg,var(--accent),color-mix(in srgb,var(--accent) 25%,transparent));
+  }
+  .phase-card::after{
+    content:"";position:absolute;right:-70px;top:-90px;width:220px;height:220px;border-radius:50%;
+    background:radial-gradient(circle,color-mix(in srgb,var(--accent) 22%,transparent) 0%,transparent 68%);
+    pointer-events:none;transition:background .4s;
+  }
+  .phase-card>*{position:relative;z-index:1}
+  .phase-card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+  .kicker{
+    margin:0 0 4px;color:var(--accent);font-size:10.5px;font-weight:700;
+    letter-spacing:.14em;text-transform:uppercase;transition:color .3s;
+  }
+  .phase-card h2{
+    margin:0;font-family:var(--display);font-size:28px;font-weight:700;
+    letter-spacing:-.015em;line-height:1.08;
+  }
+  .phase-glyph{
+    flex:0 0 46px;width:46px;height:46px;display:grid;place-items:center;border-radius:14px;
+    color:var(--accent);background:var(--accent-soft);
+    border:1px solid color-mix(in srgb,var(--accent) 30%,transparent);
+    transition:color .3s,background .3s,border-color .3s;
+  }
+  .phase-glyph svg{width:24px;height:24px}
+  .phase-text{
+    margin:10px 0 11px;min-height:86px;color:#d0def1;font-size:13.6px;line-height:1.58;
+  }
+  .phase-text b{color:#fff;font-weight:600}
+  .phase-tip{
+    display:grid;grid-template-columns:auto minmax(0,1fr);gap:9px;align-items:start;
+    padding:8px 10px;border-radius:12px;
+    background:rgba(255,255,255,.038);border:1px solid rgba(255,255,255,.065);
+  }
+  .phase-tip span{
+    padding-top:2px;color:var(--accent);font-size:9.5px;font-weight:800;
+    letter-spacing:.13em;text-transform:uppercase;transition:color .3s;
+  }
+  .phase-tip p{margin:0;color:#b3c6de;font-size:12.3px;line-height:1.5}
+
+  .controls{animation-delay:.16s}
+  .card-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:11px}
+  .card-head h3{
+    margin:0;color:var(--dim);font-size:10.5px;font-weight:800;
+    letter-spacing:.15em;text-transform:uppercase;
+  }
+  .reset{
+    padding:3px 10px;border-radius:999px;cursor:pointer;
+    color:var(--muted);font-size:11px;font-weight:600;
+    background:transparent;border:1px solid var(--line);
+    transition:color .2s,border-color .2s,background .2s;
+  }
+  .reset:hover{color:#fff;border-color:var(--line-strong);background:rgba(255,255,255,.05)}
+  .control + .control{margin-top:11px}
+  .control-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:5px}
+  .control-top label{font-size:13.5px;font-weight:600;color:#e4eefb;cursor:pointer}
+  .control-top output{
+    padding:2px 9px;border-radius:999px;font-size:12.5px;font-weight:700;
+    font-variant-numeric:tabular-nums;letter-spacing:.01em;
+  }
+  #tempOut{color:var(--amber);background:rgba(255,189,89,.11);border:1px solid rgba(255,189,89,.24)}
+  #windOut{color:var(--sky);background:rgba(103,200,255,.1);border:1px solid rgba(103,200,255,.24)}
+  .range-ends{display:flex;justify-content:space-between;margin-top:1px;color:var(--dim);font-size:11px}
+
+  input[type="range"]{
+    --p:50%;--track-accent:var(--amber);
+    -webkit-appearance:none;appearance:none;display:block;width:100%;height:24px;
+    margin:0;background:transparent;cursor:pointer;
+  }
+  #wind{--track-accent:var(--sky)}
+  input[type="range"]::-webkit-slider-runnable-track{
+    height:6px;border-radius:99px;
+    background:linear-gradient(90deg,var(--track-accent) 0 var(--p),rgba(255,255,255,.1) var(--p) 100%);
+  }
+  input[type="range"]::-moz-range-track{
+    height:6px;border-radius:99px;background:rgba(255,255,255,.1);
+  }
+  input[type="range"]::-moz-range-progress{
+    height:6px;border-radius:99px;background:var(--track-accent);
+  }
+  input[type="range"]::-webkit-slider-thumb{
+    -webkit-appearance:none;appearance:none;width:20px;height:20px;margin-top:-7px;
+    border-radius:50%;background:#f8fbff;border:4px solid var(--track-accent);
+    box-shadow:0 2px 10px rgba(0,0,0,.5);transition:transform .15s,box-shadow .15s;
+  }
+  input[type="range"]::-moz-range-thumb{
+    width:12px;height:12px;border-radius:50%;background:#f8fbff;border:4px solid var(--track-accent);
+    box-shadow:0 2px 10px rgba(0,0,0,.5);transition:transform .15s,box-shadow .15s;
+  }
+  input[type="range"]:hover::-webkit-slider-thumb{transform:scale(1.1)}
+  input[type="range"]:active::-webkit-slider-thumb{transform:scale(1.04)}
+  input[type="range"]:focus{outline:none}
+  input[type="range"]:focus-visible::-webkit-slider-thumb{
+    box-shadow:0 0 0 5px color-mix(in srgb,var(--track-accent) 35%,transparent),0 2px 10px rgba(0,0,0,.5);
+  }
+  input[type="range"]:focus-visible::-moz-range-thumb{
+    box-shadow:0 0 0 5px color-mix(in srgb,var(--track-accent) 35%,transparent),0 2px 10px rgba(0,0,0,.5);
+  }
+
+  .presets{
+    display:flex;align-items:center;flex-wrap:wrap;gap:6px;
+    margin-top:11px;padding-top:10px;border-top:1px solid var(--line);
+  }
+  .presets-label{margin-right:2px;color:var(--dim);font-size:11.5px}
+  .preset{
+    padding:5px 11px;border-radius:999px;cursor:pointer;
+    color:#cfdcee;font-size:11.5px;font-weight:600;
+    background:rgba(255,255,255,.045);border:1px solid var(--line);
+    transition:background .2s,border-color .2s,color .2s,transform .15s;
+  }
+  .preset:hover{background:rgba(255,255,255,.09);border-color:var(--line-strong);color:#fff}
+  .preset:active{transform:translateY(1px)}
+  .preset[aria-pressed="true"]{
+    color:var(--amber);background:rgba(255,189,89,.13);border-color:rgba(255,189,89,.42);
+  }
+  .preset[data-temp="39"][aria-pressed="true"]{
+    color:#9fe0ff;background:rgba(99,210,255,.13);border-color:rgba(99,210,255,.42);
+  }
+
+  .metrics{animation-delay:.22s}
+  .live{
+    display:inline-flex;align-items:center;gap:6px;color:var(--mint);
+    font-size:10.5px;font-weight:600;letter-spacing:.02em;white-space:nowrap;
+  }
+  .live i{
+    width:6px;height:6px;border-radius:50%;background:var(--mint);
+    box-shadow:0 0 0 3px rgba(95,227,192,.14);animation:pulse 2.2s ease-in-out infinite;
+  }
+  .metric + .metric{margin-top:9px}
+  .metric-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:5px}
+  .metric-top span{color:var(--muted);font-size:12.3px}
+  .metric-top strong{color:#eef5ff;font-size:12.3px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .bar{height:6px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+  .bar-fill{
+    display:block;height:100%;width:0;border-radius:inherit;
+    transition:width .16s linear;
+  }
+  .bar-fill.evap{background:linear-gradient(90deg,#ff9838,#ffd477)}
+  .bar-fill.cloud{background:linear-gradient(90deg,#6f8dad,#d3e4f8)}
+  .bar-fill.rain{background:linear-gradient(90deg,#3f8cff,#82dcff)}
+
+  .foot{
+    display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px 18px;
+    margin-top:8px;color:var(--dim);font-size:11.5px;animation:rise .7s .28s ease both;
+  }
+  .foot b{color:#9db2cd;font-weight:600}
+
+  .masthead,.stage,.card,.foot{--_unused:0}
+  @keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.55;transform:scale(.82)}}
+
+  /* ---------- Responsive ---------- */
+  @media (max-width:1020px){
+    .masthead{align-items:flex-start;flex-direction:column;gap:14px}
+    .header-hint{flex:none;max-width:620px}
+    .layout{grid-template-columns:minmax(0,1fr)}
+    .panel{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:13px;align-items:start}
+    .phase-card{grid-column:1/-1}
+    .phase-text{min-height:0}
+  }
+  @media (max-width:700px){
+    .page{padding:18px 14px 22px}
+    .panel{display:flex}
+    .canvas-wrap{height:clamp(350px,54vh,470px)}
+    .steps{padding:9px;gap:4px}
+    .step{padding:7px 6px;gap:7px}
+    .step-icon{flex-basis:28px;width:28px;height:28px;border-radius:9px}
+    .step-icon svg{width:15px;height:15px}
+    .step-copy strong{font-size:12px}
+    .step-copy small,.step-num{display:none}
+    .phase-chip{top:10px;left:10px;padding:6px 11px 6px 9px;font-size:11.5px}
+    .phase-chip-label,.phase-chip .sep{display:none}
+    .card{padding:16px 16px 16px 18px}
+  }
+  @media (max-width:400px){
+    .lede{font-size:13.5px}
+    .phase-card h2{font-size:27px}
+    .phase-text{font-size:13.3px}
+    .step-copy strong{font-size:11px}
+    .step-icon{flex-basis:24px;width:24px;height:24px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .masthead,.stage,.card,.foot{animation:none}
+    .live i{animation:none}
+    *{scroll-behavior:auto}
+  }
+
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="masthead">
+    <div>
+      <p class="eyebrow">Simulasi interaktif · Siklus air</p>
+      <h1>Bagaimana <em>hujan</em> terbentuk?</h1>
+      <p class="lede">Atur <b>suhu udara</b> dan <b>kecepatan angin</b>, lalu amati bagaimana laut menguap, awan menebal dan menghitam, hingga hujan akhirnya turun.</p>
+    </div>
+    <p class="header-hint">
+      <strong>Cara menggunakan</strong>
+      Geser suhu ke kanan untuk mempercepat penguapan. Tambah angin agar uap dan awan bergerak lebih cepat, lalu tekan <b>Badai</b> untuk melihat hujan lebat.
+    </p>
+  </header>
+
+  <main class="layout">
+    <section class="stage" aria-label="Adegan simulasi siklus air">
+      <div class="canvas-wrap">
+        <canvas id="scene" role="img" aria-label="Animasi siklus air: matahari menyinari laut, uap naik membentuk awan, lalu hujan turun ke laut."></canvas>
+        <div class="phase-chip" id="phaseChip" data-phase="evap">
+          <span class="chip-dot" aria-hidden="true"></span>
+          <span class="phase-chip-label">Tahap dominan</span>
+          <span class="sep" aria-hidden="true"></span>
+          <strong id="chipName">Penguapan</strong>
+        </div>
+      </div>
+      <ol class="steps" aria-label="Tahapan siklus air">
+        <li class="step is-active" data-phase="evap" aria-current="step">
+          <span class="step-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>
+          </span>
+          <span class="step-copy"><strong>Penguapan</strong><small>Air laut menjadi uap</small></span>
+          <span class="step-num" aria-hidden="true">01</span>
+        </li>
+        <li class="step" data-phase="cond">
+          <span class="step-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 18.5h10.2a3.8 3.8 0 0 0 .5-7.57A5.6 5.6 0 0 0 7.1 9.9 4.3 4.3 0 0 0 7 18.5Z"/></svg>
+          </span>
+          <span class="step-copy"><strong>Kondensasi</strong><small>Uap berubah menjadi awan</small></span>
+          <span class="step-num" aria-hidden="true">02</span>
+        </li>
+        <li class="step" data-phase="rain">
+          <span class="step-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 15.5h10.2a3.8 3.8 0 0 0 .5-7.57A5.6 5.6 0 0 0 7.1 6.9 4.3 4.3 0 0 0 7 15.5Z"/><path d="M8.5 18.2l-.8 2M12.5 18.2l-.8 2M16.5 18.2l-.8 2"/></svg>
+          </span>
+          <span class="step-copy"><strong>Presipitasi</strong><small>Titik air jatuh ke laut</small></span>
+          <span class="step-num" aria-hidden="true">03</span>
+        </li>
+      </ol>
+    </section>
+
+    <aside class="panel" aria-label="Panel kontrol dan penjelasan">
+      <section class="phase-card card" id="phaseCard" data-phase="evap" aria-labelledby="phaseTitle">
+        <div class="phase-card-top">
+          <div>
+            <p class="kicker" id="phaseKicker">Tahap 01 · Uap air naik</p>
+            <h2 id="phaseTitle">Penguapan</h2>
+          </div>
+          <span class="phase-glyph" id="phaseGlyph" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></svg>
+          </span>
+        </div>
+        <p class="phase-text" id="phaseText">Matahari memanaskan permukaan laut. Pada suhu 29°C, air menguap menjadi uap air lalu naik ke atmosfer. Angin membantu uap bergeser ke kanan.</p>
+        <div class="phase-tip">
+          <span>Amati</span>
+          <p id="phaseTip">Uap makin banyak berkumpul. Awan akan segera terbentuk.</p>
+        </div>
+      </section>
+
+      <section class="card controls" aria-labelledby="controlsTitle">
+        <div class="card-head">
+          <h3 id="controlsTitle">Kendali cuaca</h3>
+          <button id="resetBtn" class="reset" type="button" title="Kembalikan ke kondisi awal">Reset</button>
+        </div>
+        <div class="control">
+          <div class="control-top">
+            <label for="temp">Suhu Udara</label>
+            <output id="tempOut" for="temp">29°C</output>
+          </div>
+          <input id="temp" type="range" min="15" max="40" step="1" value="29" aria-describedby="tempEnds">
+          <div class="range-ends" id="tempEnds"><span>15°C · Dingin</span><span>40°C · Panas</span></div>
+        </div>
+        <div class="control">
+          <div class="control-top">
+            <label for="wind">Kecepatan Angin</label>
+            <output id="windOut" for="wind">20 km/j</output>
+          </div>
+          <input id="wind" type="range" min="0" max="40" step="1" value="20" aria-describedby="windEnds">
+          <div class="range-ends" id="windEnds"><span>0 km/j · Tenang</span><span>40 km/j · Kencang</span></div>
+        </div>
+        <div class="presets" role="group" aria-label="Preset kondisi cuaca">
+          <span class="presets-label">Coba cepat</span>
+          <button type="button" class="preset" data-temp="17" data-wind="6" aria-pressed="false">Sejuk</button>
+          <button type="button" class="preset" data-temp="29" data-wind="20" aria-pressed="true">Hangat</button>
+          <button type="button" class="preset" data-temp="39" data-wind="38" aria-pressed="false">Badai</button>
+        </div>
+      </section>
+
+      <section class="card metrics" aria-labelledby="metricsTitle">
+        <div class="card-head">
+          <h3 id="metricsTitle">Kondisi saat ini</h3>
+          <span class="live"><i aria-hidden="true"></i>Waktu nyata</span>
+        </div>
+        <div class="metric">
+          <div class="metric-top"><span>Laju penguapan</span><strong id="evapVal">41%</strong></div>
+          <div class="bar" role="presentation"><span class="bar-fill evap" id="evapBar"></span></div>
+        </div>
+        <div class="metric">
+          <div class="metric-top"><span>Ketebalan awan</span><strong id="cloudVal">24%</strong></div>
+          <div class="bar" role="presentation"><span class="bar-fill cloud" id="cloudBar"></span></div>
+        </div>
+        <div class="metric">
+          <div class="metric-top"><span>Intensitas hujan</span><strong id="rainVal">0% · belum hujan</strong></div>
+          <div class="bar" role="presentation"><span class="bar-fill rain" id="rainBar"></span></div>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <p class="sr-only" id="livePhase" aria-live="polite"></p>
+  <footer class="foot">
+    <span><b>Siklus air:</b> penguapan → kondensasi → presipitasi → kembali ke laut.</span>
+    <span>Model fisika disederhanakan untuk tujuan edukasi.</span>
+  </footer>
+</div>
+<script>
+(() => {
+  'use strict';
+
+  /* ---------- Helpers ---------- */
+  const $ = (id) => document.getElementById(id);
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const mix = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)];
+  const rgb = (c) => `rgb(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])})`;
+  const rgba = (c, a) => `rgba(${Math.round(c[0])},${Math.round(c[1])},${Math.round(c[2])},${a})`;
+  const TAU = Math.PI * 2;
+  const setText = (el, value) => { if (el.textContent !== value) el.textContent = value; };
+
+  /* ---------- Ikon SVG ---------- */
+  const SVG = (body) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+  const ICONS = {
+    sun: SVG('<circle cx="12" cy="12" r="4"/><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/>'),
+    cloud: SVG('<path d="M7 18.5h10.2a3.8 3.8 0 0 0 .5-7.57A5.6 5.6 0 0 0 7.1 9.9 4.3 4.3 0 0 0 7 18.5Z"/>'),
+    rain: SVG('<path d="M7 15.5h10.2a3.8 3.8 0 0 0 .5-7.57A5.6 5.6 0 0 0 7.1 6.9 4.3 4.3 0 0 0 7 15.5Z"/><path d="M8.5 18.2l-.8 2M12.5 18.2l-.8 2M16.5 18.2l-.8 2"/>')
+  };
+
+  /* ---------- Model fisika sederhana ---------- */
+  const T_MIN = 15, T_MAX = 40, W_MAX = 40;
+  const C_RAIN = 0.70, C_COND = 0.42, C_DISS = 0.03, RAIN_K = 0.32, RAIN_PHASE_MIN = 0.025;
+  const PACE = 0.8; // durasi tiap tahap diperpanjang 25% agar mudah diamati
+  const EVAP_MAX = (0.012 + 0.20) * (0.74 + 0.60);
+  const DEFAULTS = { T: 29, W: 20, C: 0.24 };
+
+  const state = {
+    T: DEFAULTS.T,
+    W: DEFAULTS.W,
+    C: DEFAULTS.C,       // kelembapan awan, 0..1
+    rain: 0,             // intensitas hujan model, 0..~0.9
+    rainVisual: 0        // intensitas hujan untuk animasi, 0..1
+  };
+
+  function getModel() {
+    const heat = clamp((state.T - T_MIN) / (T_MAX - T_MIN), 0, 1);
+    const wp = clamp(state.W / W_MAX, 0, 1);
+    const evap = (0.012 + 0.20 * Math.pow(heat, 1.9)) * (0.74 + 0.60 * wp);
+    const rain = Math.pow(clamp((state.C - C_RAIN) / (1 - C_RAIN), 0, 1), 1.15);
+    return { heat, wp, evap, rain, evapNorm: clamp(evap / EVAP_MAX, 0, 1) };
+  }
+
+  function stepSim(dt) {
+    const m = getModel();
+    state.C = clamp(state.C + (m.evap - C_DISS * state.C - RAIN_K * m.rain) * dt * PACE, 0, 1);
+  }
+
+  function rainWord(r) {
+    if (r < RAIN_PHASE_MIN) return 'belum hujan';
+    if (r < 0.16) return 'gerimis';
+    if (r < 0.32) return 'sedang';
+    if (r < 0.55) return 'lebat';
+    return 'sangat lebat';
+  }
+
+  function detectPhase(m) {
+    if (m.rain > RAIN_PHASE_MIN) return 'rain';
+    if (state.C >= C_COND) return 'cond';
+    return 'evap';
+  }
+
+  /* ---------- Teks tahapan ---------- */
+  const PHASES = {
+    evap: {
+      name: 'Penguapan',
+      kicker: 'Tahap 01 · Uap air naik',
+      icon: ICONS.sun,
+      text(m) {
+        const wind = state.W < 8
+          ? 'Angin yang tenang membuat uap naik hampir lurus.'
+          : state.W < 24
+            ? 'Angin membantu uap bergeser ke kanan.'
+            : 'Angin kencang membawa uap cepat melintasi langit.';
+        return `Matahari memanaskan permukaan laut. Pada suhu ${state.T}°C, air menguap menjadi uap air lalu naik ke atmosfer. ${wind}`;
+      },
+      tip(m) {
+        if (state.T <= 19) return 'Suhu masih dingin, jadi penguapan berjalan lambat. Naikkan suhu untuk mempercepatnya.';
+        if (state.C >= 0.30) return 'Uap makin banyak berkumpul. Awan akan segera terbentuk.';
+        return 'Hangatkan suhu atau tambah angin untuk mempercepat penguapan.';
+      }
+    },
+    cond: {
+      name: 'Kondensasi',
+      kicker: 'Tahap 02 · Awan terbentuk',
+      icon: ICONS.cloud,
+      text(m) {
+        const pct = Math.round(state.C * 100);
+        const wind = state.W >= 24 ? ' Angin kencang ikut menggeser awan.' : '';
+        return `Uap air naik, mendingin, lalu berubah menjadi titik-titik air di awan. Awan makin tebal dan gelap (ketebalan ${pct}%).${wind}`;
+      },
+      tip(m) {
+        if (m.evap < C_DISS * C_RAIN + 0.004) return 'Penguapan lemah, awan akan menipis tanpa hujan. Naikkan suhu atau angin.';
+        if (state.C >= 0.655) return 'Awan hampir jenuh. Begitu titik air terlalu berat, hujan akan segera turun.';
+        if (state.C >= 0.55) return 'Awan semakin gelap dan berat. Hujan sebentar lagi turun.';
+        return 'Awan masih tipis. Teruskan pemanasan agar awan gelap dan hujan segera turun.';
+      }
+    },
+    rain: {
+      name: 'Presipitasi',
+      kicker: 'Tahap 03 · Hujan turun',
+      icon: ICONS.rain,
+      text(m) {
+        return `Titik-titik air di awan sudah terlalu berat, lalu jatuh sebagai hujan ${rainWord(m.rain)}. Air kembali ke laut dan siap mengulang siklus.`;
+      },
+      tip(m) {
+        if (state.T >= 33) return 'Suhu panas menjaga penguapan tetap tinggi, jadi hujan lebat cenderung bertahan.';
+        if (state.T <= 21) return 'Suhu sejuk melemahkan penguapan. Awan akan menipis dan hujan segera reda.';
+        if (state.W >= 25) return 'Angin kencang membuat hujan miring. Turunkan suhu untuk melihat hujan reda.';
+        return 'Turunkan suhu agar hujan reda, atau tambah angin agar awan bergerak lebih cepat.';
+      }
+    }
+  };
+
+  /* ---------- Elemen UI ---------- */
+  const canvas = $('scene');
+  const ctx = canvas.getContext('2d');
+  const tempEl = $('temp'), windEl = $('wind');
+  const tempOut = $('tempOut'), windOut = $('windOut');
+  const phaseCard = $('phaseCard'), phaseChip = $('phaseChip'), chipName = $('chipName');
+  const phaseKicker = $('phaseKicker'), phaseTitle = $('phaseTitle'), phaseGlyph = $('phaseGlyph');
+  const phaseText = $('phaseText'), phaseTip = $('phaseTip'), livePhase = $('livePhase');
+  const evapVal = $('evapVal'), cloudVal = $('cloudVal'), rainVal = $('rainVal');
+  const evapBar = $('evapBar'), cloudBar = $('cloudBar'), rainBar = $('rainBar');
+  const stepEls = Array.from(document.querySelectorAll('.step'));
+  const presetEls = Array.from(document.querySelectorAll('.preset'));
+
+  let phaseKey = 'evap';
+
+  function applyPhase(key, m, announce) {
+    phaseKey = key;
+    const p = PHASES[key];
+    phaseCard.dataset.phase = key;
+    phaseChip.dataset.phase = key;
+    setText(chipName, p.name);
+    setText(phaseKicker, p.kicker);
+    setText(phaseTitle, p.name);
+    phaseGlyph.innerHTML = p.icon;
+    stepEls.forEach((el) => {
+      const active = el.dataset.phase === key;
+      el.classList.toggle('is-active', active);
+      if (active) el.setAttribute('aria-current', 'step');
+      else el.removeAttribute('aria-current');
+    });
+    updateCopy(m);
+    if (announce) livePhase.textContent = `Tahap dominan: ${p.name}. ${phaseText.textContent} ${phaseTip.textContent}`;
+  }
+
+  function updateCopy(m) {
+    const p = PHASES[phaseKey];
+    setText(phaseText, p.text(m));
+    setText(phaseTip, p.tip(m));
+    const label = `Animasi siklus air tahap ${p.name}: suhu ${state.T} derajat Celsius, angin ${state.W} kilometer per jam, ketebalan awan ${Math.round(state.C * 100)} persen, hujan ${rainWord(m.rain)}.`;
+    if (canvas.getAttribute('aria-label') !== label) canvas.setAttribute('aria-label', label);
+  }
+
+  function refreshReadouts(m) {
+    const evapPct = Math.round(100 * Math.pow(m.evapNorm, 0.65));
+    const cloudPct = Math.round(state.C * 100);
+    const rainPct = Math.round(clamp(m.rain / 0.80, 0, 1) * 100);
+    const wet = rainWord(m.rain);
+    setText(evapVal, `${evapPct}%`);
+    setText(cloudVal, `${cloudPct}%`);
+    setText(rainVal, wet === 'belum hujan' ? '0% · belum hujan' : `${rainPct}% · ${wet}`);
+    evapBar.style.width = `${evapPct}%`;
+    cloudBar.style.width = `${clamp(state.C * 100, 0, 100)}%`;
+    rainBar.style.width = `${rainPct}%`;
+  }
+
+  function paintRange(el) {
+    const p = ((Number(el.value) - Number(el.min)) / (Number(el.max) - Number(el.min))) * 100;
+    el.style.setProperty('--p', `${p}%`);
+  }
+
+  function syncControls() {
+    state.T = Number(tempEl.value);
+    state.W = Number(windEl.value);
+    tempOut.textContent = `${state.T}°C`;
+    windOut.textContent = `${state.W} km/j`;
+    paintRange(tempEl);
+    paintRange(windEl);
+    presetEls.forEach((btn) => {
+      const active = Number(btn.dataset.temp) === state.T && Number(btn.dataset.wind) === state.W;
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    const m = getModel();
+    updateCopy(m);
+    refreshReadouts(m);
+  }
+
+  tempEl.addEventListener('input', syncControls);
+  windEl.addEventListener('input', syncControls);
+  presetEls.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      tempEl.value = btn.dataset.temp;
+      windEl.value = btn.dataset.wind;
+      syncControls();
+    });
+  });
+  $('resetBtn').addEventListener('click', () => {
+    tempEl.value = DEFAULTS.T;
+    windEl.value = DEFAULTS.W;
+    state.C = DEFAULTS.C;
+    vapor.length = 0; drops.length = 0; splashes.length = 0;
+    vaporAcc = 0; rainAcc = 0;
+    clouds.forEach((c) => { c.x = c.fx * W; c.baseY = c.fy * seaY; });
+    syncControls();
+  });
+
+  /* ---------- Kanvas & adegan ---------- */
+  let W = 0, H = 0, DPR = 1, seaY = 0, unit = 1, simTime = 0;
+  let sunX = 0, sunY = 0, sunR = 30;
+  let clouds = [], vapor = [], drops = [], splashes = [];
+  let vaporAcc = 0, rainAcc = 0;
+
+  const CLOUD_DEFS = [
+    { fx: 0.36, fy: 0.31, scale: 0.82, layer: 0, speed: 0.72 },
+    { fx: 0.63, fy: 0.24, scale: 0.96, layer: 0, speed: 0.62 },
+    { fx: 0.88, fy: 0.35, scale: 0.88, layer: 1, speed: 0.94 },
+    { fx: 0.50, fy: 0.43, scale: 1.05, layer: 1, speed: 0.84 },
+    { fx: 0.76, fy: 0.20, scale: 0.70, layer: 1, speed: 0.68 }
+  ];
+
+  // Baris bawah digambar lebih dulu agar bagian atas awan tampak menggumpal.
+  const PUFF_TEMPLATE = [
+    [-0.84, 0.13, 0.30], [-0.58, 0.17, 0.42], [-0.20, 0.19, 0.52], [0.22, 0.19, 0.50], [0.58, 0.15, 0.40], [0.84, 0.11, 0.28],
+    [-0.66, -0.04, 0.42], [-0.34, -0.16, 0.56], [0.02, -0.25, 0.64], [0.36, -0.13, 0.54], [0.66, 0.00, 0.40], [0.10, 0.04, 0.50]
+  ];
+
+  const SKY = {
+    topSun: [18, 100, 184], topStorm: [18, 29, 47],
+    midSun: [78, 171, 229], midStorm: [50, 68, 93],
+    horCool: [170, 222, 248], horWarm: [255, 224, 178], horStorm: [111, 133, 154]
+  };
+
+  function initClouds() {
+    clouds = CLOUD_DEFS.map((def, i) => ({
+      ...def, seed: i + 1, x: def.fx * W, baseY: def.fy * seaY,
+      S: 72 * def.scale * unit, grow: 0.58 + 0.50 * state.C
+    }));
+  }
+
+  function resize() {
+    const rect = canvas.getBoundingClientRect();
+    const oldW = W;
+    W = Math.max(1, Math.round(rect.width));
+    H = Math.max(1, Math.round(rect.height));
+    DPR = Math.min(window.devicePixelRatio || 1, 2);
+    const bw = Math.round(W * DPR), bh = Math.round(H * DPR);
+    if (canvas.width !== bw || canvas.height !== bh) {
+      canvas.width = bw;
+      canvas.height = bh;
+    }
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    seaY = H * 0.72;
+    unit = clamp(H / 560, 0.66, 1.28);
+    sunX = W * 0.135;
+    sunY = H * 0.175;
+    sunR = clamp(Math.min(W, H) * 0.058, 19, 44);
+    if (!clouds.length) {
+      initClouds();
+    } else {
+      const kx = oldW > 0 ? W / oldW : 1;
+      clouds.forEach((c) => {
+        c.x *= kx;
+        c.baseY = c.fy * seaY;
+        c.S = 72 * c.scale * unit;
+      });
+    }
+  }
+
+  function getLook(rain) {
+    return {
+      storm: clamp(smooth(0.22, 0.85, state.C + rain * 0.06), 0, 1),
+      dark: clamp(smooth(0.28, 0.92, state.C) + rain * 0.20, 0, 1),
+      heat: clamp((state.T - T_MIN) / (T_MAX - T_MIN), 0, 1),
+      wp: clamp(state.W / W_MAX, 0, 1)
+    };
+  }
+
+  function updateClouds(dt, m) {
+    const drift = (3 + 48 * m.wp) * unit;
+    for (const c of clouds) {
+      c.grow = 0.58 + 0.50 * state.C;
+      c.x += drift * c.speed * dt;
+      const margin = c.S * 1.35;
+      if (c.x - margin > W) c.x = -margin;
+    }
+  }
+
+  /* ---------- Langit & matahari ---------- */
+  function drawSky(look) {
+    const { storm, heat } = look;
+    const top = mix(SKY.topSun, SKY.topStorm, storm);
+    const mid = mix(SKY.midSun, SKY.midStorm, storm);
+    const sunnyHor = mix(SKY.horCool, SKY.horWarm, heat * 0.58);
+    const hor = mix(sunnyHor, SKY.horStorm, storm);
+    const g = ctx.createLinearGradient(0, 0, 0, seaY);
+    g.addColorStop(0, rgb(top));
+    g.addColorStop(0.58, rgb(mid));
+    g.addColorStop(1, rgb(hor));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, seaY + 1);
+  }
+
+  function drawSun(t, look) {
+    const { heat, storm } = look;
+    const dim = 1 - storm * 0.5;
+    const r = sunR;
+    ctx.save();
+
+    const glowR = r * (3.7 + heat * 1.5);
+    let g = ctx.createRadialGradient(sunX, sunY, r * 0.3, sunX, sunY, glowR);
+    g.addColorStop(0, `rgba(255,246,214,${0.85 * dim})`);
+    g.addColorStop(0.2, `rgba(255,212,116,${0.48 * dim})`);
+    g.addColorStop(0.55, `rgba(255,167,64,${0.14 * dim})`);
+    g.addColorStop(1, 'rgba(255,160,60,0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, glowR, 0, TAU);
+    ctx.fill();
+
+    ctx.lineCap = 'round';
+    const rays = 12;
+    for (let i = 0; i < rays; i++) {
+      const a = (i / rays) * TAU + t * 0.045;
+      const pulse = 0.72 + 0.28 * Math.sin(t * 1.7 + i * 1.31);
+      const inner = r * (1.45 + 0.08 * Math.sin(t * 2.1 + i));
+      const outer = inner + r * (0.32 + 0.34 * pulse) * (0.85 + heat * 0.35);
+      ctx.strokeStyle = `rgba(255,225,154,${(0.42 + 0.25 * heat) * dim * pulse})`;
+      ctx.lineWidth = r * 0.085;
+      ctx.beginPath();
+      ctx.moveTo(sunX + Math.cos(a) * inner, sunY + Math.sin(a) * inner);
+      ctx.lineTo(sunX + Math.cos(a) * outer, sunY + Math.sin(a) * outer);
+      ctx.stroke();
+    }
+
+    g = ctx.createRadialGradient(sunX - r * 0.3, sunY - r * 0.32, r * 0.08, sunX, sunY, r * 1.05);
+    g.addColorStop(0, `rgba(255,252,236,${dim})`);
+    g.addColorStop(0.45, `rgba(255,226,139,${dim})`);
+    g.addColorStop(1, `rgba(255,173,67,${dim})`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, r, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /* ---------- Awan ---------- */
+  function drawClouds(t, look, layer) {
+    for (const c of clouds) {
+      if (c.layer !== layer) continue;
+      const S = c.S * c.grow;
+      const dir = c.seed % 2 ? 1 : -1;
+      const baseY = c.baseY - (layer === 0 ? 3 * unit : 0);
+
+      const topCol = mix([255, 255, 255], [114, 134, 166], look.dark);
+      const midCol = mix([222, 235, 248], [72, 91, 120], look.dark);
+      const baseCol = mix([164, 194, 224], [27, 42, 65], look.dark);
+
+      const puffs = [];
+      for (let i = 0; i < PUFF_TEMPLATE.length; i++) {
+        const [ox, oy, or] = PUFF_TEMPLATE[i];
+        const wob = 1 + 0.09 * Math.sin(c.seed * 2.3 + i * 1.9);
+        puffs.push({
+          x: c.x + ox * dir * S * wob + Math.sin(i * 5.1 + c.seed) * S * 0.03,
+          y: baseY + oy * S + Math.cos(i * 3.7 + c.seed) * S * 0.035,
+          r: or * S * wob
+        });
+      }
+
+      ctx.save();
+      ctx.globalAlpha = layer === 0 ? 0.9 : 1;
+
+      // Siluet dasar (bagian bawah awan).
+      ctx.fillStyle = rgb(baseCol);
+      ctx.beginPath();
+      for (const p of puffs) {
+        ctx.moveTo(p.x + p.r, p.y);
+        ctx.arc(p.x, p.y, p.r, 0, TAU);
+      }
+      ctx.fill();
+
+      // Sorotan dari arah matahari (kiri atas).
+      const shade = mix(midCol, baseCol, 0.55);
+      for (const p of puffs) {
+        const g = ctx.createRadialGradient(
+          p.x - p.r * 0.28, p.y - p.r * 0.40, p.r * 0.05,
+          p.x - p.r * 0.08, p.y - p.r * 0.12, p.r * 1.02
+        );
+        g.addColorStop(0, rgba(topCol, 0.98));
+        g.addColorStop(0.5, rgba(midCol, 0.92));
+        g.addColorStop(0.82, rgba(shade, 0.55));
+        g.addColorStop(1, rgba(baseCol, 0));
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, TAU);
+        ctx.fill();
+      }
+
+      // Bayangan bawah saat awan mulai berat.
+      if (look.dark > 0.25) {
+        const sh = ctx.createLinearGradient(0, baseY - S * 0.05, 0, baseY + S * 0.72);
+        sh.addColorStop(0, 'rgba(12,20,34,0)');
+        sh.addColorStop(1, `rgba(8,14,26,${0.30 * look.dark})`);
+        ctx.fillStyle = sh;
+        ctx.beginPath();
+        ctx.ellipse(c.x, baseY + S * 0.32, S, S * 0.42, 0, 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+
+  /* ---------- Laut ---------- */
+  function drawSea(t, look) {
+    const { storm, wp, heat } = look;
+    const top = mix(mix([62, 163, 218], [38, 108, 160], heat * 0.35), [74, 96, 116], storm);
+    const mid = mix([22, 112, 182], [38, 70, 98], storm);
+    const deep = mix([6, 42, 88], [5, 20, 38], storm);
+
+    const g = ctx.createLinearGradient(0, seaY, 0, H);
+    g.addColorStop(0, rgb(top));
+    g.addColorStop(0.38, rgb(mid));
+    g.addColorStop(1, rgb(deep));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, seaY, W, H - seaY);
+
+    // Lapisan gelombang.
+    const bands = 5;
+    const step = Math.max(8, W / 96);
+    for (let i = 0; i < bands; i++) {
+      const u = i / (bands - 1);
+      const y0 = seaY + 2 * unit + u * (H - seaY - 8 * unit);
+      const amp = (1.5 + wp * 4.6) * unit * (0.65 + u * 0.85);
+      const k = 0.021 - u * 0.007 + (W < 600 ? 0.009 : 0);
+      const speed = (0.6 + wp * 2.1) * (1 - u * 0.35);
+      const phase = i * 1.7;
+      const col = mix(mix([26, 120, 186], [16, 78, 140], u), mix([40, 68, 92], [9, 26, 44], u), storm);
+      const waveY = (x) => y0
+        + Math.sin(x * k + t * speed + phase) * amp
+        + Math.sin(x * k * 2.4 - t * speed * 0.7 + phase * 1.3) * amp * 0.32;
+
+      ctx.beginPath();
+      for (let x = 0; x <= W + step; x += step) {
+        const y = waveY(x);
+        if (x === 0) ctx.moveTo(0, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.lineTo(W, H);
+      ctx.lineTo(0, H);
+      ctx.closePath();
+      ctx.fillStyle = rgba(col, 0.30 + u * 0.38);
+      ctx.fill();
+
+      ctx.beginPath();
+      for (let x = 0; x <= W + step; x += step) {
+        const y = waveY(x);
+        if (x === 0) ctx.moveTo(0, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.strokeStyle = `rgba(205,236,255,${(0.07 + wp * 0.13) * (1 - storm * 0.25)})`;
+      ctx.lineWidth = 1.1 * unit;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+    }
+
+    // Pantulan cahaya matahari di permukaan laut.
+    const refAlpha = 1 - storm * 0.88;
+    if (refAlpha > 0.05) {
+      for (let i = 0; i < 16; i++) {
+        const u = i / 15;
+        const y = seaY + 7 * unit + u * (H - seaY - 16 * unit);
+        const spread = (8 + u * 78) * unit;
+        const wob = Math.sin(t * (1.1 + wp * 1.6) + i * 1.9) * spread * 0.35;
+        const squash = 0.45 + 0.25 * Math.sin(t * 1.7 + i * 1.3 + 1);
+        ctx.fillStyle = `rgba(255,224,168,${(0.42 - 0.25 * u) * refAlpha})`;
+        ctx.beginPath();
+        ctx.ellipse(sunX + wob, y, Math.max(1.5, spread * squash), (1.1 + u * 1.4) * unit, 0, 0, TAU);
+        ctx.fill();
+      }
+    }
+
+    // Garis cakrawala.
+    const hg = ctx.createLinearGradient(0, seaY - 2, 0, seaY + 14 * unit);
+    hg.addColorStop(0, `rgba(255,238,204,${0.42 * (1 - storm)})`);
+    hg.addColorStop(1, 'rgba(255,238,204,0)');
+    ctx.fillStyle = hg;
+    ctx.fillRect(0, seaY - 2, W, 16 * unit);
+    ctx.fillStyle = `rgba(230,246,255,${0.24 * (1 - storm * 0.4)})`;
+    ctx.fillRect(0, seaY - 1, W, 1.2);
+
+    // Bui putih saat angin kencang.
+    if (wp > 0.35) {
+      const n = Math.floor(wp * 16);
+      ctx.lineCap = 'round';
+      ctx.lineWidth = 1.2 * unit;
+      for (let i = 0; i < n; i++) {
+        const seed = i * 137.5;
+        const fx = (seed * 7.13) % 1;
+        const u = 0.15 + ((seed * 3.71) % 1) * 0.75;
+        const x = ((fx * W + t * (12 + wp * 30) * (0.5 + u)) % (W + 70)) - 35;
+        const y = seaY + (H - seaY) * u * 0.92 + 4;
+        const len = (8 + wp * 18) * unit * (0.6 + u);
+        ctx.strokeStyle = `rgba(220,242,255,${(0.10 + wp * 0.16) * (1 - storm * 0.3)})`;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.quadraticCurveTo(x + len * 0.5, y - 2.2 * unit, x + len, y);
+        ctx.stroke();
+      }
+    }
+  }
+
+  /* ---------- Uap air ---------- */
+  function spawnVapor(m) {
+    const top = H * (0.22 + Math.random() * 0.15);
+    const vy = (23 + Math.random() * 18 + m.heat * 24) * unit;
+    vapor.push({
+      x: Math.random() * W,
+      y: seaY + 2 + Math.random() * 10 * unit,
+      top,
+      vy,
+      life: Math.max(0.6, (seaY - top) / vy),
+      age: 0,
+      size: (1.6 + Math.random() * 2.5) * unit,
+      phase: Math.random() * TAU,
+      omega: 2.2 + Math.random() * 2.2,
+      sway: (3 + Math.random() * 5) * unit,
+      drift: 8 + m.wp * 56 * unit * (0.55 + Math.random() * 0.7),
+      alpha: 0.36 + Math.random() * 0.32
+    });
+  }
+
+  function updateVapor(dt, m) {
+    vaporAcc += m.evap * 145 * dt;
+    let guard = 0;
+    while (vaporAcc >= 1 && guard++ < 16) {
+      vaporAcc -= 1;
+      if (vapor.length < 180) spawnVapor(m);
+    }
+    for (let i = vapor.length - 1; i >= 0; i--) {
+      const p = vapor[i];
+      p.age += dt;
+      p.x += (p.drift + Math.sin(p.age * p.omega + p.phase) * p.sway) * dt;
+      p.y -= p.vy * dt;
+      if (p.y <= p.top || p.age >= p.life || p.x > W + 30) vapor.splice(i, 1);
+    }
+  }
+
+  function drawVapor() {
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (const p of vapor) {
+      const f = clamp(p.age / p.life, 0, 1);
+      const fade = smooth(0, 0.14, f) * (1 - smooth(0.72, 1, f));
+      const a = p.alpha * fade;
+      if (a < 0.01) continue;
+      const wob = Math.sin(p.age * p.omega + p.phase);
+      const len = p.size * 4.6;
+      const x = p.x + wob * p.sway;
+      const bend = p.size * 1.35;
+      const tipX = x + wob * bend * 0.5;
+      ctx.strokeStyle = `rgba(226,245,255,${a})`;
+      ctx.lineWidth = Math.max(0.9, p.size * 0.62);
+      ctx.beginPath();
+      ctx.moveTo(x, p.y);
+      ctx.bezierCurveTo(x + bend, p.y - len * 0.35, x - bend, p.y - len * 0.68, tipX, p.y - len);
+      ctx.stroke();
+      ctx.fillStyle = `rgba(242,251,255,${a * 0.5})`;
+      ctx.beginPath();
+      ctx.arc(tipX, p.y - len, p.size * 0.34, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /* ---------- Hujan ---------- */
+  function spawnRain(m) {
+    const c = clouds[(Math.random() * clouds.length) | 0];
+    const S = c.S * c.grow;
+    const vy = (430 + Math.random() * 170) * unit;
+    const vx = m.wp * 195 * unit + (Math.random() - 0.5) * 20 * unit;
+    drops.push({
+      x: c.x + (Math.random() * 2 - 1) * S * 1.02,
+      y: c.baseY + S * (0.38 + Math.random() * 0.20),
+      vx,
+      vy,
+      hitY: seaY + Math.random() * (H - seaY) * 0.11,
+      len: (8 + Math.random() * 10) * unit,
+      width: (1.1 + Math.random() * 0.9) * unit,
+      alpha: 0.48 + Math.random() * 0.34
+    });
+  }
+
+  function spawnSplash(x, y) {
+    if (splashes.length >= 90) return;
+    splashes.push({
+      x, y,
+      age: 0,
+      life: 0.34 + Math.random() * 0.22,
+      size: (3.5 + Math.random() * 4) * unit
+    });
+  }
+
+  function updateRain(dt, m) {
+    const visual = clamp(Math.pow(m.rain / 0.80, 0.62), 0, 1);
+    state.rainVisual = visual;
+    if (visual <= 0.001) {
+      rainAcc = 0;
+    } else {
+      rainAcc = Math.min(rainAcc + visual * 285 * dt, 3);
+      let guard = 0;
+      while (rainAcc >= 1 && guard++ < 12) {
+        rainAcc -= 1;
+        if (drops.length < 320) spawnRain(m);
+      }
+    }
+
+    for (let i = drops.length - 1; i >= 0; i--) {
+      const d = drops[i];
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      if (d.y >= d.hitY || d.x > W + 70 || d.x < -70) {
+        if (d.y >= d.hitY && d.x > -20 && d.x < W + 20) spawnSplash(d.x, d.hitY);
+        drops.splice(i, 1);
+      }
+    }
+    for (let i = splashes.length - 1; i >= 0; i--) {
+      splashes[i].age += dt;
+      if (splashes[i].age >= splashes[i].life) splashes.splice(i, 1);
+    }
+  }
+
+  function drawRain() {
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (const d of drops) {
+      const sp = Math.hypot(d.vx, d.vy) || 1;
+      const ux = d.vx / sp, uy = d.vy / sp;
+      ctx.strokeStyle = `rgba(200,231,255,${Math.min(0.95, d.alpha + state.rainVisual * 0.12)})`;
+      ctx.lineWidth = d.width;
+      ctx.beginPath();
+      ctx.moveTo(d.x - ux * d.len, d.y - uy * d.len);
+      ctx.lineTo(d.x, d.y);
+      ctx.stroke();
+    }
+    for (const s of splashes) {
+      const f = s.age / s.life;
+      const rx = s.size * (1 + f * 2.6);
+      ctx.strokeStyle = `rgba(214,240,255,${(1 - f) * 0.55})`;
+      ctx.lineWidth = 1.2 * unit;
+      ctx.beginPath();
+      ctx.ellipse(s.x, s.y, rx, rx * 0.3, 0, 0, TAU);
+      ctx.stroke();
+      if (f < 0.6) {
+        const lift = 4 * unit * (1 - f / 0.6);
+        ctx.strokeStyle = `rgba(214,240,255,${(1 - f / 0.6) * 0.45})`;
+        ctx.beginPath();
+        ctx.moveTo(s.x - rx * 0.28, s.y);
+        ctx.lineTo(s.x - rx * 0.48, s.y - lift);
+        ctx.moveTo(s.x + rx * 0.28, s.y);
+        ctx.lineTo(s.x + rx * 0.48, s.y - lift);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  /* ---------- Loop utama ---------- */
+  let lastTime = 0, uiAcc = 0;
+
+  function render(m) {
+    const look = getLook(m.rain);
+    drawSky(look);
+    drawSun(simTime, look);
+    drawSea(simTime, look);
+    drawClouds(simTime, look, 0);
+    drawClouds(simTime, look, 1);
+    drawVapor();
+    drawRain();
+  }
+
+  function frame(now) {
+    if (!lastTime) lastTime = now;
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+    lastTime = now;
+    simTime += dt;
+
+    stepSim(dt);
+    const m = getModel();
+    state.rain = m.rain;
+
+    const next = detectPhase(m);
+    if (next !== phaseKey) {
+      applyPhase(next, m, true);
+      refreshReadouts(m);
+      uiAcc = 0;
+    } else {
+      uiAcc += dt;
+      if (uiAcc >= 0.12) {
+        uiAcc = 0;
+        updateCopy(m);
+        refreshReadouts(m);
+      }
+    }
+
+    updateClouds(dt, m);
+    updateVapor(dt, m);
+    updateRain(dt, m);
+    render(m);
+
+    requestAnimationFrame(frame);
+  }
+
+  /* ---------- Mulai ---------- */
+  resize();
+  if ('ResizeObserver' in window) new ResizeObserver(resize).observe(canvas.parentElement);
+  else window.addEventListener('resize', resize);
+
+  const m0 = getModel();
+  state.rain = m0.rain;
+  applyPhase(detectPhase(m0), m0, false);
+  syncControls();
+  livePhase.textContent = '';
+  render(m0);
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
