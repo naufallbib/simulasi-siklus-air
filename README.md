@@ -4,7 +4,8 @@ Simulasi interaktif berbasis **HTML, CSS, dan JavaScript dalam satu file** untuk
 
 ## Demo
 
-Buka file [`simulasi-siklus-air.html`](./simulasi-siklus-air.html) langsung di browser — tidak perlu instalasi, build tool, atau koneksi internet.
+- **Online (GitHub Pages):** <https://naufallbib.github.io/simulasi-siklus-air/>
+- **Lokal:** buka file [`simulasi-siklus-air.html`](./simulasi-siklus-air.html) langsung di browser — tidak perlu instalasi, build tool, atau koneksi internet.
 
 ## Fitur
 
@@ -20,7 +21,7 @@ Buka file [`simulasi-siklus-air.html`](./simulasi-siklus-air.html) langsung di b
 
 ## Cara Menggunakan
 
-1. Buka `simulasi-siklus-air.html` di browser.
+1. Buka <https://naufallbib.github.io/simulasi-siklus-air/> atau file `simulasi-siklus-air.html` di browser.
 2. Amati tahap awal **Penguapan**: uap air naik dari laut dan awan mulai terbentuk.
 3. Geser **Suhu Udara** ke kanan untuk mempercepat penguapan. Awan akan lebih cepat menebal dan menghitam.
 4. Geser **Kecepatan Angin** untuk membuat uap dan awan bergerak lebih cepat, gelombang lebih tinggi, dan hujan lebih miring.
@@ -56,9 +57,16 @@ Simulasi memakai model sederhana agar mudah diamati, bukan model meteorologi pre
 
 ```text
 .
+├── index.html                 # Pengalih otomatis ke simulasi (entri GitHub Pages)
 ├── simulasi-siklus-air.html   # Aplikasi simulasi (HTML + CSS + JS)
 └── README.md                  # Dokumentasi ini
 ```
+
+## Publikasi (GitHub Pages)
+
+Situs dipublikasikan dari branch `main` folder root. `index.html` hanya mengalihkan pengunjung ke `simulasi-siklus-air.html`, sehingga alamat utama yang mudah diingat adalah:
+
+<https://naufallbib.github.io/simulasi-siklus-air/>
 
 ## Kompatibilitas
 
